@@ -1,16 +1,6 @@
 # ☀️ Solar Yield Forecasting
 
-<p align="center">
-  <strong>From environmental signals to intelligent solar yield forecasts.</strong>
-</p>
-
-<p align="center">
-  An end-to-end hybrid machine learning platform combining
-  <strong>XGBoost</strong> and <strong>Temporal Convolutional Networks (TCN)</strong>
-  for solar output forecasting.
-</p>
-
-<p align="center">
+Forecast a full day of solar generation from a date and weather conditions. The project combines XGBoost and a Temporal Convolutional Network (TCN), serves predictions through FastAPI, and displays results in a React dashboard.
 
 ![Python](https://img.shields.io/badge/Python-3.x-3776AB?logo=python&logoColor=white)
 ![XGBoost](https://img.shields.io/badge/XGBoost-ML-189FDD)
@@ -19,67 +9,13 @@
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?logo=typescript&logoColor=white)
 
-</p>
+![Animated chart comparing hourly XGBoost, TCN, and hybrid solar power forecasts on May 30](docs/forecast-animation.gif)
 
----
+*Example forecast for May 30 with 20% cloud cover. The hybrid model estimates 2.25 kWh for the day.*
 
-## ⚡ Overview
+[Dashboard](#dashboard) · [Run locally](#run-locally) · [Forecast pipeline](#forecast-pipeline) · [Dataset and training](#dataset-and-training)
 
-Solar generation is influenced by continuously changing environmental
-and temporal conditions.
-
-Irradiance, cloud cover, temperature, humidity, wind conditions,
-and time-dependent patterns can all affect solar output.
-
-This project addresses the forecasting problem through a **hybrid
-machine learning architecture** that combines two complementary
-models:
-
-- 🌳 **XGBoost** — learns structured feature relationships
-- 🌊 **TCN** — learns temporal patterns from historical sequences
-- 🔗 **Hybrid Ensemble** — combines both model predictions
-
-The forecasting pipeline is exposed through a **FastAPI REST API**
-and connected to an interactive **React + TypeScript dashboard**.
-
-```text
-Environmental + Temporal Data
-              │
-              ▼
-       Data Preprocessing
-              │
-       ┌──────┴──────┐
-       │             │
-       ▼             ▼
-   XGBoost          TCN
-       │             │
-       └──────┬──────┘
-              ▼
-      Hybrid Ensemble
-              │
-              ▼
-     Solar Yield Forecast
-              │
-              ▼
-         FastAPI API
-              │
-              ▼
-       React Dashboard
-```
-
-## 🎯 Project Objective
-
-The goal is to build an end-to-end solar forecasting system that can:
-
-Process environmental and temporal data
-Learn structured relationships using XGBoost
-Learn temporal dependencies using TCN
-Combine predictions through a hybrid ensemble
-Serve trained models through an API
-Present forecasting results through an interactive dashboard
-Provide evaluation and visualization artifacts for model analysis
-
-## 🖥️ Application
+## Dashboard
 
 The React dashboard uses the FastAPI backend to forecast a full day of solar generation.
 
@@ -114,239 +50,63 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 Open [the dashboard](http://127.0.0.1:5173) and select **Generate forecast**. The [FastAPI documentation](http://127.0.0.1:8000/docs) lists the available endpoints. Run `npm run build` in `frontend` to build the production bundle.
 
-## 🧠 Why Hybrid Forecasting?
+## Forecast pipeline
 
-Solar generation contains both structured relationships and
-temporal behaviour.
+```mermaid
+flowchart TD
+    INPUT["React dashboard<br/>Date and weather inputs"] --> API["FastAPI<br/>POST /api/predict_day"]
+    API --> FEATURES["Validate inputs and build hourly features<br/>Estimated irradiance and cyclical time"]
+    FEATURES --> ROWS["24 target-day feature rows"]
+    FEATURES --> WINDOW["Scaled sequences<br/>24 preceding hours per prediction"]
+    ROWS --> XGB["XGBoost<br/>Hourly power"]
+    WINDOW --> TCN["Temporal Convolutional Network<br/>Hourly power"]
+    XGB -->|"46% weight"| MIX["Hybrid forecast<br/>Weighted hourly power"]
+    TCN -->|"54% weight"| MIX
+    MIX --> RESPONSE["API response<br/>Hourly power (W) and daily energy (kWh)"]
+    RESPONSE --> CHART["Dashboard charts<br/>Model comparison and cloud-cover scenarios"]
 
-A tree-based model and a temporal deep-learning model can therefore
-approach the problem from different perspectives.
-
-### 🌳 XGBoost
-
-XGBoost processes structured environmental and temporal features.
-Temperature
-Humidity
-Cloud Cover
-Wind Speed
-Irradiance
-Hour
-Day of Year
-Cyclical Time Features
-
-Its role is to learn relationships between the available input
-features and solar output.
-
-### 🌊 Temporal Convolutional Network
-
-The TCN focuses on historical temporal behaviour.
-
-The current implementation uses a:
-
-24-hour lookback window
-
-```text
-Historical Sequence
-
-t-24 ── t-23 ── t-22 ── ... ── t-2 ── t-1 ── t
-  │       │       │                │      │
-  └───────┴───────┴────────────────┴──────┘
-                         │
-                         ▼
-                        TCN
-                         │
-                         ▼
-                  Temporal Forecast
+    classDef input fill:#23343c,stroke:#7c9ca5,color:#f4f7f5,stroke-width:2px
+    classDef features fill:#273146,stroke:#91a3c4,color:#f4f7ff
+    classDef tree fill:#173f39,stroke:#6adbc9,color:#edfffa,stroke-width:2px
+    classDef temporal fill:#342b4e,stroke:#c3aaff,color:#fbf6ff,stroke-width:2px
+    classDef solar fill:#394310,stroke:#eafb8a,color:#f7ffdc,stroke-width:2px
+    class INPUT,API,RESPONSE,CHART input
+    class FEATURES,ROWS,WINDOW features
+    class XGB tree
+    class TCN temporal
+    class MIX solar
 ```
 
-This provides the temporal model with recent historical context when
-generating predictions.
+XGBoost predicts each target hour from its weather and time features. The TCN predicts that hour from the preceding 24 hourly feature rows. For a daily forecast, the API constructs that context from the supplied weather conditions and estimated irradiance. The ensemble weights come from validation, and the API sums hourly power values and divides by 1,000 to calculate daily energy.
 
-### 🔗 Hybrid Ensemble
+## Dataset and training
 
-The final prediction is generated by combining the outputs from
-XGBoost and TCN.
+| Property | Value |
+| --- | --- |
+| Observations | 17,520 |
+| Sampling interval | Hourly |
+| Approximate coverage | Two years |
+| Prediction target | Solar output |
 
-```text
-              ┌──────────────┐
-              │   XGBoost    │
-              │              │
-              │ Structured   │
-              │ Features     │
-              └──────┬───────┘
-                     │
-                     ▼
-              ┌──────────────┐
-              │    Hybrid    │
-              │   Ensemble   │
-              └──────┬───────┘
-                     │
-                     ▼
-              ☀️ Final Forecast
-                     ▲
-                     │
-              ┌──────┴───────┐
-              │      TCN     │
-              │              │
-              │   Temporal   │
-              │   Sequences  │
-              └──────────────┘
+The dataset includes timestamps, hour, day of year, temperature, humidity, cloud cover, wind speed, and irradiance. The training pipeline encodes recurring time patterns as `hour_sin`, `hour_cos`, `day_sin`, and `day_cos`.
+
+```mermaid
+flowchart TD
+    DATA["Hourly weather and solar output"] --> PREP["Validate data and engineer features"]
+    PREP --> XGB["Train XGBoost<br/>Structured feature rows"]
+    PREP --> TCN["Train TCN<br/>Scaled 24-hour sequences"]
+    XGB --> TUNE["Choose ensemble weights<br/>Minimize validation MAE"]
+    TCN --> TUNE
+    TUNE --> TEST["Evaluate on the test set<br/>MAE, RMSE, and R²"]
+
+    classDef data fill:#23343c,stroke:#7c9ca5,color:#f4f7f5
+    classDef tree fill:#173f39,stroke:#6adbc9,color:#edfffa
+    classDef temporal fill:#342b4e,stroke:#c3aaff,color:#fbf6ff
+    classDef solar fill:#394310,stroke:#eafb8a,color:#f7ffdc
+    class DATA,PREP data
+    class XGB tree
+    class TCN temporal
+    class TUNE,TEST solar
 ```
 
-
-## 📊 Dataset
-
-The current implementation uses a dataset containing:
-
-| Property             |                    Value |
-| -------------------- | -----------------------: |
-| Observations         |                   17,520 |
-| Frequency            |                   Hourly |
-| Approximate Coverage |                  2 years |
-| Target               |             Solar Output |
-| Data Type            | Environmental + Temporal |
-
-### Input Variables
-timestamp
-hour
-day_of_year
-temperature
-humidity
-cloud_cover
-wind_speed
-irradiance
-### Engineered Features
-
-The preprocessing pipeline also generates cyclical temporal features:
-
-hour_sin
-hour_cos
-day_sin
-day_cos
-
-These features represent recurring temporal patterns in a form suitable
-for machine learning models.
-
-Dataset note: The current dataset is used for research and
-prototype development. Production deployment should be validated
-using representative real-world SCADA and weather data from the
-target solar installation.
-
-## 🏗️ System Architecture
-
-```text
-┌─────────────────────────────────────────────────────────────┐
-│                       INPUT DATA                            │
-│                                                             │
-│ Temperature │ Humidity │ Cloud Cover │ Wind │ Irradiance   │
-│                     + Time Features                        │
-└─────────────────────────────┬───────────────────────────────┘
-                              │
-                              ▼
-                   ┌────────────────────┐
-                   │    Preprocessing   │
-                   │                    │
-                   │ Feature Engineering│
-                   │ Scaling            │
-                   │ Sequence Creation  │
-                   └─────────┬──────────┘
-                             │
-                   ┌─────────┴─────────┐
-                   │                   │
-                   ▼                   ▼
-             ┌───────────┐       ┌───────────┐
-             │  XGBoost  │       │    TCN    │
-             │           │       │           │
-             │ Structured│       │ Temporal  │
-             │ Features  │       │ Sequences │
-             └─────┬─────┘       └─────┬─────┘
-                   │                   │
-                   └─────────┬─────────┘
-                             ▼
-                   ┌────────────────────┐
-                   │  Hybrid Ensemble   │
-                   └─────────┬──────────┘
-                             │
-                             ▼
-                   ┌────────────────────┐
-                   │   Solar Forecast   │
-                   └─────────┬──────────┘
-                             │
-                             ▼
-                   ┌────────────────────┐
-                   │     FastAPI        │
-                   │    REST API        │
-                   └─────────┬──────────┘
-                             │
-                             ▼
-                   ┌────────────────────┐
-                   │ React + TypeScript │
-                   │     Dashboard      │
-                   └────────────────────┘
-```
-
-
-## 🚀 System Flow
-
-```text
-USER
- │
- ▼
-React Dashboard
- │
- │ HTTP Request
- ▼
-FastAPI
- │
- ▼
-Input Validation
- │
- ▼
-Preprocessing
- │
- ├──────────────┐
- ▼              ▼
-XGBoost         TCN
- │              │
- └──────┬───────┘
-        ▼
- Hybrid Ensemble
-        │
-        ▼
-Solar Yield Forecast
-        │
-        ▼
-Dashboard Output
-```
-
-
-## 🔬 Machine Learning Pipeline
-
-The modelling workflow follows:
-```text
-Raw Dataset
-     │
-     ▼
-Data Validation
-     │
-     ▼
-Feature Engineering
-     │
-     ├───────────────────┐
-     │                   │
-     ▼                   ▼
-Structured Features   Sequences
-     │                   │
-     ▼                   ▼
-   XGBoost               TCN
-     │                   │
-     └─────────┬─────────┘
-               ▼
-        Hybrid Ensemble
-               │
-               ▼
-        Final Prediction
-               │
-               ▼
-        Model Evaluation
-```
+The dataset supports research and prototyping. Production use should be validated against representative weather and SCADA data from the target solar installation.
